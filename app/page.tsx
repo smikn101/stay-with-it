@@ -3,6 +3,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { FocusItem, ItemStatus, getLocalDateKey, normalizePlanningState, sortTasks, STORAGE_KEY, Theme } from "./focus-store";
+import { usePlanningSync } from "./sync-client";
 import { AppFooter } from "./shared-ui";
 
 type Phase = "work" | "shortRest" | "longRest";
@@ -83,7 +84,11 @@ export default function Home() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as SavedState;
+        let saved = JSON.parse(raw) as SavedState;
+        // The Brain Dump can save tasks before the timer has ever run. Start the timer fresh in that case.
+        if (!["work", "shortRest", "longRest"].includes(saved.phase)) {
+          saved = { ...saved, phase: "work", round: 1, status: "waiting", remaining: PRESETS[saved.timerPreset ?? "gentle"].work, endsAt: null, completedRounds: 0, sessionStartedAt: null };
+        }
         const planning = normalizePlanningState(saved as unknown as Record<string, unknown>);
         const savedPreset = saved.timerPreset ?? "gentle";
         setTimerPreset(savedPreset); setTheme(saved.theme ?? "light"); setSoundLevel(saved.soundLevel ?? "medium"); setWakeEnabled(saved.wakeEnabled ?? false);
@@ -118,6 +123,8 @@ export default function Home() {
     const saved: SavedState = { phase, round, status, remaining, endsAt, completedRounds, focus, items, planningDate, pendingTomorrowPrompt, sessionStartedAt, timerPreset, theme, soundLevel, notificationsEnabled, wakeEnabled, sessionFocusMs, roundFocusMs, lastCompletedRoundFocusMs, completedFocusRounds, lastRoundCompleted, workStartedAt };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
   }, [hydrated, phase, round, status, remaining, endsAt, completedRounds, focus, items, planningDate, pendingTomorrowPrompt, sessionStartedAt, timerPreset, theme, soundLevel, notificationsEnabled, wakeEnabled, sessionFocusMs, roundFocusMs, lastCompletedRoundFocusMs, completedFocusRounds, lastRoundCompleted, workStartedAt]);
+
+  usePlanningSync(hydrated, items, setItems);
 
   const playChime = useCallback(() => {
     try {

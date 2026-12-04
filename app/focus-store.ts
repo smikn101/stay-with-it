@@ -16,6 +16,7 @@ export type FocusItem = {
   priority?: number;
   subtasks?: Subtask[];
   startedOn?: string;
+  updatedAt?: number;
 };
 
 export type PlanningState = {
@@ -33,18 +34,15 @@ export const getLocalDateKey = (date = new Date()) => {
 
 const VALID_STATUSES: ItemStatus[] = ["shelf", "unsorted", "today", "tomorrow", "yesterday", "later", "done", "released"];
 
-export const normalizePlanningState = (raw: Record<string, unknown>): PlanningState => {
-  const today = getLocalDateKey();
-  const hadPlanningDate = typeof raw.planningDate === "string";
-  const savedDate = hadPlanningDate ? String(raw.planningDate) : today;
-  const source = Array.isArray(raw.items) ? raw.items : [];
-  let items: FocusItem[] = source.flatMap((entry) => {
+export const sanitizeItems = (value: unknown, legacyLaterToShelf = false): FocusItem[] => {
+  const source = Array.isArray(value) ? value : [];
+  return source.flatMap((entry) => {
     if (!entry || typeof entry !== "object") return [];
     const item = entry as Record<string, unknown>;
     const text = typeof item.text === "string" ? item.text.trim() : "";
     if (!text) return [];
     const originalStatus = typeof item.status === "string" ? item.status : "unsorted";
-    const status: ItemStatus = !hadPlanningDate && originalStatus === "later"
+    const status: ItemStatus = legacyLaterToShelf && originalStatus === "later"
       ? "shelf"
       : VALID_STATUSES.includes(originalStatus as ItemStatus) ? originalStatus as ItemStatus : "unsorted";
     return [{
@@ -64,17 +62,26 @@ export const normalizePlanningState = (raw: Record<string, unknown>): PlanningSt
         return subtaskText ? [{ id: typeof subtask.id === "string" ? subtask.id : crypto.randomUUID(), text: subtaskText, completed: Boolean(subtask.completed) }] : [];
       }) : [],
       startedOn: typeof item.startedOn === "string" ? item.startedOn : undefined,
+      updatedAt: typeof item.updatedAt === "number" ? item.updatedAt : undefined,
     }];
   });
+};
+
+export const normalizePlanningState = (raw: Record<string, unknown>): PlanningState => {
+  const today = getLocalDateKey();
+  const hadPlanningDate = typeof raw.planningDate === "string";
+  const savedDate = hadPlanningDate ? String(raw.planningDate) : today;
+  let items: FocusItem[] = sanitizeItems(raw.items, !hadPlanningDate);
 
   let pendingTomorrowPrompt = Boolean(raw.pendingTomorrowPrompt);
-  items = items.map((item) => item.completed && item.dueDate && item.dueDate < today ? { ...item, status: "done" as const } : item);
+  const stampedAt = Date.now();
+  items = items.map((item) => item.completed && item.dueDate && item.dueDate < today && item.status !== "done" ? { ...item, status: "done" as const, updatedAt: stampedAt } : item);
   if (savedDate !== today) {
     items = items.map((item) => {
       if (item.status !== "today") return item;
       return item.completed
-        ? { ...item, status: "done" as const, completed: true, completedAt: item.completedAt ?? Date.now() }
-        : { ...item, status: "yesterday" as const, completed: false };
+        ? { ...item, status: "done" as const, completed: true, completedAt: item.completedAt ?? stampedAt, updatedAt: stampedAt }
+        : { ...item, status: "yesterday" as const, completed: false, updatedAt: stampedAt };
     });
     pendingTomorrowPrompt = items.some((item) => item.status === "tomorrow");
   }
@@ -117,4 +124,22 @@ export const readStoredState = (): Record<string, unknown> => {
 export const mergeStoredState = (patch: Record<string, unknown>) => {
   const current = readStoredState();
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...current, ...patch }));
+};
+
+/**
+ * Combines two copies of the task list. Each task keeps whichever version was
+ * changed most recently. Tasks are never deleted, only moved to Done or Released,
+ * so a task that exists on either side is kept. On a tie, `preferred` wins.
+ */
+export const mergeItems = (preferred: FocusItem[], other: FocusItem[]): FocusItem[] => {
+  const otherById = new Map(other.map((item) => [item.id, item]));
+  const seen = new Set<string>();
+  const merged = preferred.map((item) => {
+    seen.add(item.id);
+    const counterpart = otherById.get(item.id);
+    if (!counterpart) return item;
+    return (counterpart.updatedAt ?? 0) > (item.updatedAt ?? 0) ? counterpart : item;
+  });
+  const additions = other.filter((item) => !seen.has(item.id));
+  return [...additions, ...merged];
 };

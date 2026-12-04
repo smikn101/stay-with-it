@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { addDays, FocusItem, getLocalDateKey, ItemStatus, mergeStoredState, normalizePlanningState, readStoredState, sortTasks, Subtask, Theme } from "../focus-store";
 import { AppFooter } from "../shared-ui";
+import { ClaudeConnect } from "../claude-connect";
+import { usePlanningSync } from "../sync-client";
 
 type Filter = "unsorted" | "later" | "short" | "done" | "released";
 type EditDraft = { text: string; dueDate: string; priority: string; shortTask: boolean; subtasks: Subtask[] };
@@ -38,6 +40,8 @@ export default function BrainDump() {
     setTheme(raw.theme === "dark" ? "dark" : "light"); setHydrated(true);
   }, []);
   useEffect(() => { if (hydrated) mergeStoredState({ items, planningDate, pendingTomorrowPrompt, theme }); }, [hydrated, items, pendingTomorrowPrompt, planningDate, theme]);
+
+  const sync = usePlanningSync(hydrated, items, setItems);
 
   const today = getLocalDateKey(); const tomorrow = addDays(today, 1);
   const activeItems = items.filter((item) => ACTIVE_STATUSES.includes(item.status));
@@ -117,6 +121,7 @@ export default function BrainDump() {
       </div>
       {yesterdayItems.length > 0 && <section className="yesterday-card"><div><p className="eyebrow">A gentle review</p><h2>Yesterday’s unfinished</h2><p>They are not failures. Just choose where they belong now.</p></div><div>{yesterdayItems.map((item) => <article className="review-task" key={item.id}><p>{item.text}</p><div><button onClick={() => quickMove(item.id, "today")}>Today</button><button onClick={() => quickMove(item.id, "tomorrow")}>Tomorrow</button><button onClick={() => quickMove(item.id, "later")}>Later</button><button onClick={() => moveItem(item.id, "released")}>Release</button></div></article>)}</div></section>}
       <section className="sort-card"><div className="sort-heading"><div><p className="eyebrow">Everything has a place</p><h2>Sort what’s left</h2></div><p className="inline-notice" aria-live="polite">{notice}</p></div><p className="edit-help">Choose <strong>Edit</strong> on any task to fix its name, add a due date or priority, mark it as a short task, or break it into smaller steps.</p><div className="brain-tabs" role="tablist">{(["unsorted", "later", "short", "done", "released"] as Filter[]).map((tab) => <button key={tab} className={filter === tab ? "active" : ""} onClick={() => setFilter(tab)}>{tab === "short" ? "Short tasks" : tab[0].toUpperCase() + tab.slice(1)} <span>{counts[tab]}</span></button>)}</div><div className="brain-list">{visibleItems.length ? visibleItems.map((item) => item.status === "done" || item.status === "released" || item.completed ? <article className="archived-brain-task" key={item.id}><span>{item.status === "released" ? "~" : "✓"}</span><p>{item.text}</p><button onClick={() => updateItem(item.id, { status: "later", completed: false, completedAt: undefined })}>Restore to Later</button></article> : <TaskRow key={item.id} item={item} />) : <p className="gentle-empty list-empty">Nothing here right now.</p>}</div></section>
+      <ClaudeConnect syncKey={sync.syncKey} status={sync.status} onConnected={() => { void sync.syncNow(); }} />
     </div>
     <AppFooter />
     <div className={`task-modal-backdrop ${editingId ? "open" : ""}`} onClick={() => { setEditingId(null); setEditDraft(null); }} />
