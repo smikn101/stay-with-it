@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "stay-with-it",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "stay-with-it",
+      "database_id": "a6038830-db40-48d1-a72d-0be95ac42d1d",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}
