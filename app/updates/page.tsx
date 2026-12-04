@@ -1,0 +1,28 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { readStoredState, Theme } from "../focus-store";
+import { AppFooter } from "../shared-ui";
+
+const MoonIcon = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.7 12.6A7.2 7.2 0 0 1 7.4 3.3 7.2 7.2 0 1 0 16.7 12.6Z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const SunIcon = () => <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M10 1.8v2M10 16.2v2M1.8 10h2M16.2 10h2M4.2 4.2l1.4 1.4M14.4 14.4l1.4 1.4M15.8 4.2l-1.4 1.4M5.6 14.4l-1.4 1.4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>;
+
+const updates = [
+  { version: "Version 7", date: "November 2, 2026", title: "Calm task planning and clearer navigation", current: true, changes: ["Editable task names for quick spelling fixes", "Calendar due dates with automatic Today and Tomorrow views", "Priority sorting, with 1 as highest and 9 as lowest", "Subtasks that turn larger work into small, checkable steps", "A quiet carried-forward view for unfinished dated tasks", "A Start this action that brings the full checkbox task and its steps to the timer", "Brain Dump access added directly to Focus mode", "Consistent mode menus and footers across every page", "A simpler Focus Timer header with clear Focus and Rest mode labels", "Move to reflects Today or Tomorrow when a matching due date is set", "A clearer Short Task checkbox and Edit explanation", "A dated Update Log"] },
+  { version: "Version 6", date: "September 18, 2026", title: "Brain Dump and daily priorities", changes: ["A separate space for getting everything out of your head", "Today’s and Tomorrow’s Top 3", "Short Task tags and Later, Done, and Released categories", "Top priorities shown above the timer", "Priority progress included at the end of a session", "A gentle new-day review for unfinished work"] },
+  { version: "Version 5", date: "September 3, 2026", title: "The timer became easier to use", changes: ["The timer itself became the Start and Pause control", "Refocus this round and Finish for now were simplified", "A tiny Skip timer option was added", "Active work time was calculated without breaks, waiting, or refocused rounds", "Chimes were adjusted to repeat every five seconds", "Long-break transitions, mobile icons, and footer language were polished"] },
+  { version: "Version 4", date: "August 22, 2026", title: "Sound, alerts, and practical controls", changes: ["Soft, medium, and loud chime controls", "Desktop notifications with helpful blocked-permission messaging", "Keep screen awake support that remembers its setting", "Settings close naturally when clicking elsewhere", "A branded favicon and mobile tab icon", "The public custom domain went live"] },
+  { version: "Version 3", date: "August 22, 2026", title: "A softer, steadier interface", changes: ["Light and dark brown-and-cream themes", "Gentle 15/3 and Classic 25/5 timer rhythms", "Improved Thought Shelf alignment and responsive desktop layout", "Accurate timing when the tab is in the background", "Timer and shelf state preserved through reloads", "More compact desktop spacing and clearer hover states"] },
+  { version: "Version 2", date: "August 21, 2026", title: "The gentle focus flow took shape", changes: ["The Thought Shelf began hiding distractions until a break", "Done and Released gained a retrievable archive", "Restart became Refocus this round", "Finish for now and Begin fresh cycle completion flows", "Soft encouraging language throughout", "Manual starts between every timer so rest and work stay intentional"] },
+  { version: "Version 1", date: "August 21, 2026", title: "Stay With It began", changes: ["Four rounds of focused work with short rests and a long rest", "Pause, stop, and restart controls", "A pleasant repeating chime", "A warm brown-and-cream visual direction", "A focus tool designed around anxiety, self-trust, and returning gently"] },
+];
+
+export default function UpdatesPage() {
+  const [theme, setTheme] = useState<Theme>("light");
+  useEffect(() => { setTheme(readStoredState().theme === "dark" ? "dark" : "light"); }, []);
+  return <main className="app-shell updates-shell" data-theme={theme}>
+    <header className="topbar brain-topbar"><div className="brand-wrap"><a className="brand" href="/"><span className="brand-mark" aria-hidden="true">◌</span><span>Stay With It</span></a><p>Made for gentle focus, not perfect productivity.</p></div><div className="header-controls"><nav className="mode-nav" aria-label="App sections"><a className="mode-link" href="/">Focus Timer</a><a className="mode-link" href="/brain-dump">Brain Dump</a></nav><button className="theme-toggle" onClick={() => setTheme((current) => current === "light" ? "dark" : "light")} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}>{theme === "light" ? <MoonIcon /> : <SunIcon />}</button></div></header>
+    <div className="updates-workspace"><section className="updates-intro"><p className="eyebrow">Growing gently</p><h1>What’s new</h1><p>Stay With It has grown one thoughtful adjustment at a time. Here’s the high-level story of what changed.</p></section><div className="update-timeline">{updates.map((update) => <article className="update-entry" key={update.version}><div className="update-version"><span>{update.version}</span><time>{update.date}</time>{update.current && <small>Current</small>}</div><div><h2>{update.title}</h2><ul>{update.changes.map((change) => <li key={change}>{change}</li>)}</ul></div></article>)}</div></div>
+    <AppFooter />
+  </main>;
+}
